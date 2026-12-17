@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Muse from Meta 运营与商业化 Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --card-border: #f1f5f9;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --success: #059669;
+      --chart-1: #2563eb;
+      --chart-2: #10b981;
+      --chart-3: #f59e0b;
+      --chart-4: #ef4444;
+      --chart-5: #8b5cf6;
+      --chart-6: #06b6d4;
+    }
+    html.dark {
+      --background: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --card-border: #1e293b;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --success: #34d399;
+      --chart-1: #3b82f6;
+      --chart-2: #34d399;
+      --chart-3: #fbbf24;
+      --chart-4: #f87171;
+      --chart-5: #a78bfa;
+      --chart-6: #22d3ee;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .tab-btn[data-active="true"], .pill-btn[data-active="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .svg-tooltip { pointer-events: none; transition: opacity 0.1s ease; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="flex flex-col gap-3 pb-4 border-b border-[var(--border)]">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Muse from Meta 运营与商业化 Dashboard</h1>
+            <span id="date-badge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">加载数据中...</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            Google Play（com.facebook.aura）与 iOS（6760173601）双端全景：增长、订阅/Token 净收入、47 国分布、D1–D60 留存微笑曲线与使用时长
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <label class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer transition-colors">
+            <span>导入新 CSV 刷新</span>
+            <input id="csv-upload" type="file" multiple accept=".csv" class="hidden" />
+          </label>
+          <button id="theme-toggle" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer transition-colors" title="切换深浅色主题">🌙 深色</button>
+          <span id="upload-status" class="text-xs text-[var(--muted-foreground)] hidden"></span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-0.5">
+        <button class="tab-btn px-3.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition-colors" data-tab="trends" data-active="true">1. 增长与变现趋势</button>
+        <button class="tab-btn px-3.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition-colors" data-tab="retention" data-active="false">2. 留存与微笑曲线</button>
+        <button class="tab-btn px-3.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition-colors" data-tab="countries" data-active="false">3. 47国区域分布</button>
+        <button class="tab-btn px-3.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition-colors" data-tab="usage" data-active="false">4. 使用时长与粘性</button>
+      </nav>
+    </header>
+
+    <!-- Top KPI Strip -->
+    <section id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-5 gap-3"></section>
+
+    <!-- TAB 1: TRENDS -->
+    <section id="panel-trends" class="space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[var(--muted-foreground)] font-medium">区域：</span>
+          <select id="trend-region" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--foreground)] cursor-pointer"></select>
+          <div class="inline-flex rounded-md overflow-hidden border border-[var(--border)] ml-1">
+            <button class="pill-btn px-2.5 py-1 bg-[var(--background)] cursor-pointer" data-group="range" data-val="all" data-active="true">全部</button>
+            <button class="pill-btn px-2.5 py-1 bg-[var(--background)] cursor-pointer border-l border-[var(--border)]" data-group="range" data-val="30" data-active="false">近30天</button>
+            <button class="pill-btn px-2.5 py-1 bg-[var(--background)] cursor-pointer border-l border-[var(--border)]" data-group="range" data-val="14" data-active="false">近14天</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-md overflow-hidden border border-[var(--border)]">
+            <button class="pill-btn px-2.5 py-1 bg-[var(--background)] cursor-pointer" data-group="platform" data-val="split" data-active="true">iOS vs GP</button>
+            <button class="pill-btn px-2.5 py-1 bg-[var(--background)] cursor-pointer border-l border-[var(--border)]" data-group="platform" data-val="total" data-active="false">双端合计</button>
+          </div>
+          <label class="flex items-center gap-1.5 ml-1 cursor-pointer select-none text-[var(--muted-foreground)]">
+            <input id="trend-ma7" type="checkbox" class="accent-[var(--primary)]" />
+            <span>7日均线</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-semibold">每日新增下载量</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">标注核心扩区节点：10/20日本、11/6墨西哥、12/3巴西、12/7欧韩</p>
+            </div>
+            <span id="stat-dl" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+          </div>
+          <div id="chart-dl" class="w-full relative"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-semibold">每日净收入（美元，订阅+Token加油包）</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">已扣商店分成；12月起美日高客单续费叠加新开服驱动暴涨</p>
+            </div>
+            <span id="stat-rev" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+          </div>
+          <div id="chart-rev" class="w-full relative"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-semibold">日活跃用户数（DAU）</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">上线 98 天突破千万日活</p>
+            </div>
+            <span id="stat-dau" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+          </div>
+          <div id="chart-dau" class="w-full relative"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-semibold">商业化效率：每千名 DAU 净收入（$/千DAU）</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">衡量单用户日均变现水平（12月几乎翻三倍）</p>
+            </div>
+            <span id="stat-arpdau" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+          </div>
+          <div id="chart-arpdau" class="w-full relative"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RETENTION & SMILE CURVE -->
+    <section id="panel-retention" class="space-y-4 hidden">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[var(--muted-foreground)] font-medium">对比视角：</span>
+          <select id="ret-mode" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--foreground)] cursor-pointer">
+            <option value="m10">10月各国对比 (含D60 · 观察微笑翘尾)</option>
+            <option value="m09">9月各国对比 (含D60)</option>
+            <option value="m11">11月各国对比 (含墨西哥)</option>
+            <option value="us">美国 9/10/11月同店队列对比</option>
+            <option value="ca">加拿大 9/10/11月同店队列对比</option>
+            <option value="jp">日本 10/11月同店队列对比</option>
+            <option value="ww">全球 9/10/11月大盘队列对比</option>
+          </select>
+          <div class="inline-flex rounded-md overflow-hidden border border-[var(--border)]">
+            <button class="pill-btn px-2.5 py-1 bg-[var(--background)] cursor-pointer" data-group="retplat" data-val="gp" data-active="true">Google Play</button>
+            <button class="pill-btn px-2.5 py-1 bg-[var(--background)] cursor-pointer border-l border-[var(--border)]" data-group="retplat" data-val="ios" data-active="false">iOS</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 text-[var(--muted-foreground)]">
+          <label class="flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="ret-zoom" type="checkbox" class="accent-[var(--primary)]" />
+            <span>放大尾部 (D7–D60)</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="ret-linear" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>真实天数轴</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-semibold">D1–D60 留存微笑曲线诊断图</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">绿色阴影为 D14→D30 翘尾观察区；加粗线段表示出现正向微笑翘尾或完全走平（勾选「放大尾部」可局部特写）</p>
+        </div>
+        <div id="chart-retention" class="w-full relative"></div>
+        <div id="ret-badges" class="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--card-border)] text-xs tabular-nums"></div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+        <h2 class="text-sm font-semibold">全队列留存率热力表（注：巴西在 SensorTower 无留存数据）</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse tabular-nums">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)] text-right">
+                <th class="py-2 px-2 text-left">国家</th>
+                <th class="py-2 px-2 text-left">平台</th>
+                <th class="py-2 px-2 text-left">月份</th>
+                <th class="py-2 px-1.5">D1</th>
+                <th class="py-2 px-1.5">D2</th>
+                <th class="py-2 px-1.5">D3</th>
+                <th class="py-2 px-1.5">D7</th>
+                <th class="py-2 px-1.5">D14</th>
+                <th class="py-2 px-1.5">D30</th>
+                <th class="py-2 px-1.5">D60</th>
+                <th class="py-2 px-2">D14→D30</th>
+              </tr>
+            </thead>
+            <tbody id="retention-tbody" class="divide-y divide-[var(--card-border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: COUNTRIES -->
+    <section id="panel-countries" class="space-y-4 hidden">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold">Top 12 国家/地区横向对比（iOS vs Google Play）</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">美国贡献 68.0% 净收入；日本/加拿大 RPD 领先，墨西哥/巴西以安卓拉新为主</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1 text-xs">
+            <button class="pill-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-group="cmetric" data-val="rev" data-active="true">累计净收入</button>
+            <button class="pill-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-group="cmetric" data-val="dl" data-active="false">累计下载量</button>
+            <button class="pill-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-group="cmetric" data-val="dau" data-active="false">最新 DAU</button>
+            <button class="pill-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-group="cmetric" data-val="rpd" data-active="false">单下载净收入(RPD)</button>
+          </div>
+        </div>
+        <div id="chart-countries" class="w-full overflow-x-auto"></div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="country-table-title" class="text-sm font-semibold">全部上线国家/地区明细表</h2>
+          <input id="country-search" type="text" placeholder="搜索国家名称或代码（如 JP / 日本）..." class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-3 py-1.5 text-xs w-60 text-[var(--foreground)]" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)] text-left">
+                <th class="py-2 px-2 cursor-pointer hover:text-[var(--foreground)]" data-sort="name">国家/地区</th>
+                <th class="py-2 px-2 cursor-pointer hover:text-[var(--foreground)]" data-sort="launch">上线日期</th>
+                <th class="py-2 px-2 text-right cursor-pointer hover:text-[var(--foreground)]" data-sort="rev">累计净收入 ($)</th>
+                <th class="py-2 px-2 text-right cursor-pointer hover:text-[var(--foreground)]" data-sort="dl">累计下载量</th>
+                <th class="py-2 px-2 text-right cursor-pointer hover:text-[var(--foreground)]" data-sort="dau">最新 DAU</th>
+                <th class="py-2 px-2 text-right cursor-pointer hover:text-[var(--foreground)]" data-sort="rpd">RPD ($/下载)</th>
+                <th class="py-2 px-2 text-right cursor-pointer hover:text-[var(--foreground)]" data-sort="ios_share">iOS 收入占比</th>
+                <th class="py-2 px-2 text-right">日均时长 (GP/iOS)</th>
+              </tr>
+            </thead>
+            <tbody id="country-tbody" class="divide-y divide-[var(--card-border)] tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: USAGE & ENGAGEMENT -->
+    <section id="panel-usage" class="space-y-4 hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="mb-2">
+            <h2 class="text-sm font-semibold">每用户日均使用时长（分钟）</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">11月中旬起 iOS 反超 GP 并稳居 ~17.6–18.1分</p>
+          </div>
+          <div id="chart-dur" class="w-full relative"></div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="mb-2">
+            <h2 class="text-sm font-semibold">每用户日均会话次数</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">高频工具属性：日均打开 11–12 次</p>
+          </div>
+          <div id="chart-sess-cnt" class="w-full relative"></div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="mb-2">
+            <h2 class="text-sm font-semibold">平均单次会话时长（分钟）</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">持续拉长：iOS 1.32→1.56分，GP 1.07→1.45分</p>
+          </div>
+          <div id="chart-sess-dur" class="w-full relative"></div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <div class="mb-2">
+          <h2 class="text-sm font-semibold">7 个有数据国家日均使用时长对比（最新可用日）</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">日本高达 26.7 分钟/日，显著领先北美（16–17 分）与墨西哥/新加坡（10–11.7 分）</p>
+        </div>
+        <div id="chart-country-dur" class="w-full overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <footer class="text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)] flex flex-wrap justify-between gap-2">
+      <span>数据来源：SensorTower 估算值（Muse from Meta） · 支持点击右上角「导入新 CSV 刷新」载入更新批次的 01/02/03 CSV</span>
+      <span>口径：净收入为 IAP 扣分成后金额（主要为订阅与 Token 加油包），不含广告与网页端收入</span>
+    </footer>
+  </div>
+
+  <!-- Floating Tooltip -->
+  <div id="tooltip" class="svg-tooltip fixed z-50 hidden bg-[var(--card)] border border-[var(--border)] rounded-lg shadow-lg px-3 py-2 text-xs text-[var(--foreground)]"></div>
+
+  <script>
+    let DATA = null;
+    const DAYS = [1, 2, 3, 4, 5, 6, 7, 14, 30, 60];
+    const DAY_LABELS = ['D1','D2','D3','D4','D5','D6','D7','D14','D30','D60'];
+
+    const state = {
+      tab: 'trends', region: 'WW', range: 'all', platform: 'split', ma7: false,
+      cmetric: 'rev', sortKey: 'rev', sortAsc: false, search: '',
+      retMode: 'm10', retPlat: 'gp', retZoom: false, retLinear: true
+    };
+
+    const tooltip = document.getElementById('tooltip');
+    function showTip(e, html) {
+      tooltip.innerHTML = html;
+      tooltip.classList.remove('hidden');
+      const pad = 14;
+      let x = e.clientX + pad, y = e.clientY + pad;
+      const rect = tooltip.getBoundingClientRect();
+      if (x + rect.width > window.innerWidth - 10) x = e.clientX - rect.width - pad;
+      if (y + rect.height > window.innerHeight - 10) y = e.clientY - rect.height - pad;
+      tooltip.style.left = x + 'px';
+      tooltip.style.top = y + 'px';
+    }
+    function hideTip() { tooltip.classList.add('hidden'); }
+    function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+    function palette() {
+      return [
+        cssVar('--chart-1') || '#2563eb', cssVar('--chart-2') || '#10b981',
+        cssVar('--chart-3') || '#f59e0b', cssVar('--chart-4') || '#ef4444',
+        cssVar('--chart-5') || '#8b5cf6', cssVar('--chart-6') || '#06b6d4'
+      ];
+    }
+    function fmtNum(v) {
+      if (v === null || v === undefined || isNaN(v)) return '—';
+      if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+      if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(1) + 'K';
+      return Math.round(v).toLocaleString();
+    }
+    function fmtWan(v) { return v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString(); }
+    function fmtUSD(v) {
+      if (v === null || v === undefined || isNaN(v)) return '—';
+      if (Math.abs(v) >= 1e6) return '$' + (v / 1e6).toFixed(2) + 'M';
+      if (Math.abs(v) >= 1e3) return '$' + (v / 1e3).toFixed(1) + 'K';
+      return '$' + v.toFixed(0);
+    }
+    function ma7(arr) {
+      return arr.map((_, i) => {
+        let s = 0, c = 0;
+        for (let j = Math.max(0, i - 6); j <= i; j++) {
+          if (arr[j] !== null && arr[j] !== undefined && !isNaN(arr[j])) { s += arr[j]; c++; }
+        }
+        return c ? s / c : null;
+      });
+    }
+
+    function renderMetaUI() {
+      if (!DATA) return;
+      const dates = DATA.dates, lastDate = dates[dates.length - 1];
+      document.getElementById('date-badge').textContent = `SensorTower · ${dates[0]} 至 ${lastDate}`;
+      let gpDl = 0, iosDl = 0, gpRev = 0, iosRev = 0;
+      DATA.global.forEach(r => { gpDl += r[0]; iosDl += r[1]; gpRev += r[2]; iosRev += r[3]; });
+      const last = DATA.global[DATA.global.length - 1];
+      let lastDurRow = null, lastDurDate = '';
+      for (let i = DATA.global.length - 1; i >= 0; i--) {
+        if (DATA.global[i][6] !== null || DATA.global[i][7] !== null) { lastDurRow = DATA.global[i]; lastDurDate = dates[i].slice(5); break; }
+      }
+      const totRev = gpRev + iosRev, lastRev = last[2] + last[3], runRate = lastRev * 365;
+      document.getElementById('kpi-strip').innerHTML = `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+          <div class="text-xs text-[var(--muted-foreground)]">累计双端下载量</div>
+          <div class="text-xl font-bold tabular-nums mt-1">${fmtWan(gpDl + iosDl)}</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">GP ${fmtWan(gpDl)} · iOS ${fmtWan(iosDl)}</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+          <div class="text-xs text-[var(--muted-foreground)]">累计双端净收入</div>
+          <div class="text-xl font-bold tabular-nums mt-1">$${(totRev/1e4).toFixed(1)}万</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">iOS ${(iosRev/Math.max(totRev,1)*100).toFixed(1)}% · GP ${(gpRev/Math.max(totRev,1)*100).toFixed(1)}%</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+          <div class="text-xs text-[var(--muted-foreground)]">最新日活 DAU (${lastDate.slice(5)})</div>
+          <div class="text-xl font-bold tabular-nums mt-1">${fmtWan(last[4] + last[5])}</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">GP ${fmtWan(last[4])} · iOS ${fmtWan(last[5])}</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+          <div class="text-xs text-[var(--muted-foreground)]">最新单日净收入 (${lastDate.slice(5)})</div>
+          <div class="text-xl font-bold tabular-nums mt-1">$${(lastRev/1e4).toFixed(2)}万</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">年化约 $${(runRate/1e4).toFixed(0)}万 · iOS ${(last[3]/Math.max(lastRev,1)*100).toFixed(1)}%</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 col-span-2 lg:col-span-1">
+          <div class="text-xs text-[var(--muted-foreground)]">全球日均使用时长 (${lastDurDate})</div>
+          <div class="text-xl font-bold tabular-nums mt-1">${lastDurRow && lastDurRow[7] ? lastDurRow[7].toFixed(1) : '—'} / ${lastDurRow && lastDurRow[6] ? lastDurRow[6].toFixed(1) : '—'}分</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">iOS / GP · 日均 ${lastDurRow && lastDurRow[11] ? lastDurRow[11].toFixed(1) : '—'} 次会话</div>
+        </div>`;
+      const sel = document.getElementById('trend-region'), prev = sel.value || 'WW';
+      const opts = [`<option value="WW">全球合计 (WW · ${DATA.countries.length}国)</option>`];
+      Object.keys(DATA.country_daily).forEach(code => {
+        const c = DATA.countries.find(x => x.code === code);
+        if (c) opts.push(`<option value="${code}">${c.name} (${code} · ${c.launch.slice(5)}上线)</option>`);
+      });
+      sel.innerHTML = opts.join('');
+      sel.value = opts.some(o => o.includes(`"${prev}"`)) ? prev : 'WW';
+      state.region = sel.value;
+      document.getElementById('country-table-title').textContent = `全部 ${DATA.countries.length} 个上线国家/地区明细表`;
+    }
+
+    function renderLineChart(containerId, { labels, series, yFmt, milestones = [], yMinZero = true, height = 235 }) {
+      const el = document.getElementById(containerId);
+      const W = Math.max(el.clientWidth || 520, 320), H = height, pad = { t: 24, r: 16, b: 28, l: 56 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      let allVals = [];
+      series.forEach(s => s.data.forEach(v => { if (v !== null && v !== undefined && !isNaN(v)) allVals.push(v); }));
+      let minV = yMinZero ? 0 : Math.min(...allVals) * 0.92;
+      let maxV = Math.max(...allVals, 1) * 1.08;
+      if (maxV === minV) maxV = minV + 1;
+      const xPos = i => pad.l + (i / Math.max(labels.length - 1, 1)) * cw;
+      const yPos = v => pad.t + ch - ((v - minV) / (maxV - minV)) * ch;
+      const muted = cssVar('--muted-foreground') || '#888', border = cssVar('--border') || '#333';
+
+      let svg = `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" class="overflow-visible select-none">`;
+      for (let i = 0; i <= 4; i++) {
+        const val = minV + (maxV - minV) * (i / 4), y = yPos(val);
+        svg += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="${border}" stroke-dasharray="3,3" stroke-opacity="0.7" />`;
+        svg += `<text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" fill="${muted}" font-size="12" class="tabular-nums">${yFmt(val)}</text>`;
+      }
+      const xStep = Math.max(1, Math.floor(labels.length / 6));
+      for (let i = 0; i < labels.length; i += xStep) {
+        const lbl = labels[i].length === 10 ? labels[i].slice(5) : labels[i];
+        svg += `<text x="${xPos(i)}" y="${H - 6}" text-anchor="middle" fill="${muted}" font-size="12">${lbl}</text>`;
+      }
+      milestones.forEach(m => {
+        const idx = labels.indexOf(m.date);
+        if (idx >= 0) {
+          const x = xPos(idx);
+          svg += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${pad.t + ch}" stroke="${muted}" stroke-dasharray="2,3" stroke-opacity="0.5" />`;
+          svg += `<text x="${x}" y="${pad.t - 6}" text-anchor="middle" fill="${muted}" font-size="12">${m.label}</text>`;
+        }
+      });
+      series.forEach(s => {
+        let d = '', started = false, firstX = 0, lastX = 0;
+        s.data.forEach((v, i) => {
+          if (v === null || v === undefined || isNaN(v)) { started = false; return; }
+          const x = xPos(i), y = yPos(v);
+          if (!started) { d += `M${x.toFixed(1)},${y.toFixed(1)}`; firstX = x; started = true; }
+          else d += `L${x.toFixed(1)},${y.toFixed(1)}`;
+          lastX = x;
+        });
+        if (s.fill && d) svg += `<path d="${d}L${lastX.toFixed(1)},${(pad.t + ch).toFixed(1)}L${firstX.toFixed(1)},${(pad.t + ch).toFixed(1)}Z" fill="${s.color}" fill-opacity="0.12" />`;
+        if (d) svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />`;
+      });
+      let lx = pad.l;
+      series.forEach(s => {
+        svg += `<rect x="${lx}" y="4" width="10" height="10" rx="2" fill="${s.color}" />`;
+        svg += `<text x="${lx + 14}" y="13" fill="${muted}" font-size="12">${s.name}</text>`;
+        lx += s.name.length * 10 + 36;
+      });
+      svg += `<line class="hover-line" x1="0" y1="${pad.t}" x2="0" y2="${pad.t + ch}" stroke="${muted}" stroke-width="1" stroke-dasharray="3,2" style="display:none" />`;
+      svg += `<rect class="hover-rect" x="${pad.l}" y="${pad.t}" width="${cw}" height="${ch}" fill="transparent" style="cursor:crosshair" /></svg>`;
+      el.innerHTML = svg;
+
+      const rect = el.querySelector('.hover-rect'), hline = el.querySelector('.hover-line');
+      rect.addEventListener('mousemove', e => {
+        const box = rect.getBoundingClientRect();
+        const idx = Math.round(Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * (labels.length - 1));
+        hline.setAttribute('x1', xPos(idx)); hline.setAttribute('x2', xPos(idx)); hline.style.display = 'block';
+        let html = `<div class="font-semibold mb-1 border-b border-[var(--border)] pb-1">${labels[idx]}</div>`;
+        series.forEach(s => {
+          const v = s.data[idx];
+          html += `<div class="flex items-center justify-between gap-4 tabular-nums">
+            <span class="flex items-center gap-1.5"><span style="width:8px;height:8px;border-radius:2px;background:${s.color};display:inline-block"></span>${s.name}</span>
+            <span class="font-mono font-medium">${v === null || v === undefined ? '—' : yFmt(v)}</span>
+          </div>`;
+        });
+        showTip(e, html);
+      });
+      rect.addEventListener('mouseleave', () => { hline.style.display = 'none'; hideTip(); });
+    }
+
+    function renderTrends() {
+      if (!DATA) return;
+      const colors = palette();
+      const rawAll = state.region === 'WW' ? DATA.global : DATA.country_daily[state.region];
+      const cut = state.range === 'all' ? 0 : Math.max(0, DATA.dates.length - Number(state.range));
+      const dates = DATA.dates.slice(cut), raw = rawAll.slice(cut);
+      const gpDl = raw.map(r => r[0]), iosDl = raw.map(r => r[1]), totDl = raw.map(r => r[0] + r[1]);
+      const gpRev = raw.map(r => r[2]), iosRev = raw.map(r => r[3]), totRev = raw.map(r => r[2] + r[3]);
+      const gpDau = raw.map(r => r[4]), iosDau = raw.map(r => r[5]), totDau = raw.map(r => r[4] + r[5]);
+      const gpArp = raw.map(r => r[4] > 0 ? (r[2] / r[4]) * 1000 : null);
+      const iosArp = raw.map(r => r[5] > 0 ? (r[3] / r[5]) * 1000 : null);
+      const totArp = raw.map(r => (r[4] + r[5]) > 0 ? ((r[2] + r[3]) / (r[4] + r[5])) * 1000 : null);
+
+      const sum = a => a.reduce((acc, v) => acc + (v || 0), 0);
+      document.getElementById('stat-dl').textContent = '区间累计: ' + fmtNum(sum(totDl));
+      document.getElementById('stat-rev').textContent = '区间累计: ' + fmtUSD(sum(totRev));
+      document.getElementById('stat-dau').textContent = '末日 DAU: ' + fmtNum(totDau[totDau.length - 1]);
+      const la = totArp[totArp.length - 1];
+      document.getElementById('stat-arpdau').textContent = '末日: $' + (la ? la.toFixed(2) : '—') + '/千DAU';
+
+      const milestones = state.region === 'WW' ? [
+        { date: '2026-10-20', label: 'JP' }, { date: '2026-11-06', label: 'MX' },
+        { date: '2026-12-03', label: 'BR' }, { date: '2026-12-07', label: 'EU/KR' }
+      ] : [];
+      const proc = arr => state.ma7 ? ma7(arr) : arr;
+      const mk = (ios, gp, tot) => state.platform === 'split'
+        ? [{ name: 'iOS', data: proc(ios), color: colors[0] }, { name: 'Google Play', data: proc(gp), color: colors[1] }]
+        : [{ name: '双端合计', data: proc(tot), color: colors[0], fill: true }];
+
+      renderLineChart('chart-dl', { labels: dates, series: mk(iosDl, gpDl, totDl), yFmt: fmtNum, milestones });
+      renderLineChart('chart-rev', { labels: dates, series: mk(iosRev, gpRev, totRev), yFmt: fmtUSD, milestones });
+      renderLineChart('chart-dau', { labels: dates, series: mk(iosDau, gpDau, totDau), yFmt: fmtNum, milestones });
+      renderLineChart('chart-arpdau', { labels: dates, series: mk(iosArp, gpArp, totArp), yFmt: v => '$' + v.toFixed(1), milestones });
+    }
+
+    function renderRetention() {
+      if (!DATA) return;
+      const colors = palette(), m = state.retMode, p = state.retPlat;
+      let items = [];
+      if (m === 'm10') items = DATA.retention.filter(r => r.m === '2026-10' && r.p === p);
+      else if (m === 'm09') items = DATA.retention.filter(r => r.m === '2026-09' && r.p === p);
+      else if (m === 'm11') items = DATA.retention.filter(r => r.m === '2026-11' && r.p === p);
+      else if (m === 'us') items = DATA.retention.filter(r => r.c === 'US' && r.p === p);
+      else if (m === 'ca') items = DATA.retention.filter(r => r.c === 'CA' && r.p === p);
+      else if (m === 'jp') items = DATA.retention.filter(r => r.c === 'JP' && r.p === p);
+      else if (m === 'ww') items = DATA.retention.filter(r => r.c === 'WW' && r.p === p);
+
+      const isCohortCmp = ['us', 'ca', 'jp', 'ww'].includes(m);
+      const series = items.map((r, i) => ({
+        label: isCohortCmp ? `${r.n} ${r.m}` : `${r.n} (${r.c})`,
+        values: r.v.map(x => x === null ? null : x * 100),
+        color: colors[i % colors.length]
+      }));
+
+      const el = document.getElementById('chart-retention');
+      const W = Math.max(el.clientWidth || 720, 340), H = 310, pad = { t: 28, r: 62, b: 30, l: 48 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      const startIdx = state.retZoom ? 6 : 0;
+      const hasD30 = series.some(s => s.values[8] !== null);
+      const endIdx = hasD30 ? 9 : 7;
+      const activeIdx = [];
+      for (let i = startIdx; i <= endIdx; i++) activeIdx.push(i);
+
+      let vals = [];
+      series.forEach(s => activeIdx.forEach(i => { if (s.values[i] !== null) vals.push(s.values[i]); }));
+      if (!vals.length) vals = [0, 50];
+      const minRaw = Math.min(...vals), maxRaw = Math.max(...vals);
+      const margin = Math.max((maxRaw - minRaw) * 0.14, state.retZoom ? 1.2 : 2.5);
+      const minY = Math.max(0, Math.floor((minRaw - margin) / 2) * 2);
+      const maxY = Math.ceil((maxRaw + margin) / 2) * 2;
+      const minDay = DAYS[activeIdx[0]], maxDay = DAYS[activeIdx[activeIdx.length - 1]];
+      const xPos = idx => state.retLinear
+        ? pad.l + ((DAYS[idx] - minDay) / Math.max(maxDay - minDay, 1)) * cw
+        : pad.l + (activeIdx.indexOf(idx) / Math.max(activeIdx.length - 1, 1)) * cw;
+      const yPos = v => pad.t + ch - ((v - minY) / Math.max(maxY - minY, 1)) * ch;
+      const muted = cssVar('--muted-foreground') || '#888', border = cssVar('--border') || '#333', success = cssVar('--success') || '#10b981';
+
+      let svg = `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" class="overflow-visible select-none">`;
+      if (hasD30) {
+        const x14 = xPos(7), x30 = xPos(8);
+        svg += `<rect x="${x14}" y="${pad.t}" width="${Math.max(x30 - x14, 2)}" height="${ch}" fill="${success}" fill-opacity="0.06" />`;
+        svg += `<text x="${(x14 + x30) / 2}" y="${pad.t + 14}" text-anchor="middle" fill="${muted}" font-size="12">D14→D30 翘尾观察区</text>`;
+      }
+      for (let i = 0; i <= 4; i++) {
+        const v = minY + (maxY - minY) * (i / 4), y = yPos(v);
+        svg += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="${border}" stroke-dasharray="3,3" stroke-opacity="0.7" />`;
+        svg += `<text x="${pad.l - 6}" y="${y + 4}" text-anchor="end" fill="${muted}" font-size="12" class="tabular-nums">${v.toFixed(0)}%</text>`;
+      }
+      const xShow = state.retLinear ? activeIdx.filter(i => [0, 6, 7, 8, 9].includes(i)) : activeIdx;
+      xShow.forEach(i => {
+        svg += `<line x1="${xPos(i)}" y1="${pad.t}" x2="${xPos(i)}" y2="${pad.t + ch}" stroke="${border}" stroke-opacity="0.35" />`;
+        svg += `<text x="${xPos(i)}" y="${H - 8}" text-anchor="middle" fill="${muted}" font-size="12">${DAY_LABELS[i]}</text>`;
+      });
+      let lx = pad.l;
+      series.forEach(s => {
+        svg += `<rect x="${lx}" y="4" width="10" height="10" rx="2" fill="${s.color}" />`;
+        svg += `<text x="${lx + 14}" y="13" fill="${muted}" font-size="12">${s.label}</text>`;
+        lx += s.label.length * 10 + 36;
+      });
+      series.forEach(s => {
+        let d = '', lastIdx = -1;
+        activeIdx.forEach(i => {
+          const v = s.values[i];
+          if (v === null) return;
+          d += (d === '' ? 'M' : 'L') + `${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`;
+          lastIdx = i;
+        });
+        if (d) svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />`;
+        if (hasD30 && s.values[7] !== null && s.values[8] !== null && s.values[8] >= s.values[7]) {
+          svg += `<line x1="${xPos(7)}" y1="${yPos(s.values[7])}" x2="${xPos(8)}" y2="${yPos(s.values[8])}" stroke="${s.color}" stroke-width="4.2" stroke-linecap="round" />`;
+        }
+        activeIdx.forEach(i => {
+          if (s.values[i] !== null) svg += `<circle cx="${xPos(i)}" cy="${yPos(s.values[i])}" r="${[0,6,7,8,9].includes(i)?3.8:2.5}" fill="${s.color}" />`;
+        });
+        if (lastIdx >= 0) svg += `<text x="${xPos(lastIdx) + 6}" y="${yPos(s.values[lastIdx]) + 4}" fill="${s.color}" font-size="12" font-weight="600" class="tabular-nums">${s.values[lastIdx].toFixed(1)}%</text>`;
+      });
+      svg += `<line class="hover-line" x1="0" y1="${pad.t}" x2="0" y2="${pad.t + ch}" stroke="${muted}" stroke-dasharray="3,2" style="display:none" />`;
+      svg += `<rect class="hover-rect" x="${pad.l}" y="${pad.t}" width="${cw}" height="${ch}" fill="transparent" style="cursor:crosshair" /></svg>`;
+      el.innerHTML = svg;
+
+      const hrect = el.querySelector('.hover-rect'), hline = el.querySelector('.hover-line');
+      hrect.addEventListener('mousemove', e => {
+        const box = hrect.getBoundingClientRect();
+        const mx = pad.l + ((e.clientX - box.left) / box.width) * cw;
+        let best = activeIdx[0], bestD = Infinity;
+        activeIdx.forEach(i => { const d = Math.abs(xPos(i) - mx); if (d < bestD) { bestD = d; best = i; } });
+        hline.setAttribute('x1', xPos(best)); hline.setAttribute('x2', xPos(best)); hline.style.display = 'block';
+        let html = `<div class="font-semibold mb-1 border-b border-[var(--border)] pb-1">${DAY_LABELS[best]} 留存率</div>`;
+        series.forEach(s => {
+          const v = s.values[best];
+          html += `<div class="flex items-center justify-between gap-4 tabular-nums">
+            <span class="flex items-center gap-1.5"><span style="width:8px;height:8px;border-radius:2px;background:${s.color};display:inline-block"></span>${s.label}</span>
+            <span class="font-mono font-medium">${v === null ? '—' : v.toFixed(2) + '%'}</span>
+          </div>`;
+        });
+        showTip(e, html);
+      });
+      hrect.addEventListener('mouseleave', () => { hline.style.display = 'none'; hideTip(); });
+
+      const badges = document.getElementById('ret-badges');
+      if (hasD30) {
+        badges.innerHTML = `<span class="text-[var(--muted-foreground)]">D14→D30 诊断：</span>` + series.map(s => {
+          const d14 = s.values[7], d30 = s.values[8];
+          if (d14 === null || d30 === null) return `<span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${s.label}: 未满30天</span>`;
+          const diff = d30 - d14;
+          const tag = diff > 0.005 ? '↗ 微笑翘尾' : Math.abs(diff) <= 0.005 ? '→ 完全走平' : '↘ 微降趋平';
+          const cls = diff > 0.005 ? 'text-[var(--success)] font-semibold' : 'text-[var(--muted-foreground)]';
+          return `<span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]"><span style="color:${s.color}">●</span> ${s.label}: <span class="${cls}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)}pp ${tag}</span></span>`;
+        }).join('');
+      } else {
+        badges.innerHTML = `<span class="text-[var(--muted-foreground)]">11月队列截至最新日尚未满 30 天（墨西哥 D7→D14 陡降，北美/日本高位企稳）</span>`;
+      }
+
+      const idxShow = [0,1,2,6,7,8,9];
+      document.getElementById('retention-tbody').innerHTML = DATA.retention.map(r => {
+        const cells = idxShow.map(i => {
+          const val = r.v[i];
+          if (val === null || val === undefined) return `<td class="py-1.5 px-1.5 text-right text-[var(--muted-foreground)]">—</td>`;
+          const alpha = Math.min(0.45, Math.max(0.06, (val - 0.12) * 1.25));
+          return `<td class="py-1.5 px-1.5 text-right font-mono" style="background:color-mix(in srgb, var(--chart-1) ${Math.round(alpha*100)}%, transparent)">${(val * 100).toFixed(1)}%</td>`;
+        }).join('');
+        let deltaCell = `<td class="py-1.5 px-2 text-right text-[var(--muted-foreground)]">—</td>`;
+        if (r.v[7] !== null && r.v[8] !== null) {
+          const diff = (r.v[8] - r.v[7]) * 100;
+          const cls = diff > 0.005 ? 'text-[var(--success)] font-semibold' : 'text-[var(--muted-foreground)]';
+          deltaCell = `<td class="py-1.5 px-2 text-right font-mono ${cls}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)}pp</td>`;
+        }
+        return `<tr class="hover:bg-[var(--background)]/50"><td class="py-1.5 px-2 font-medium">${r.n} (${r.c})</td><td class="py-1.5 px-2 text-[var(--muted-foreground)]">${r.p === 'ios' ? 'iOS' : 'Google Play'}</td><td class="py-1.5 px-2 text-[var(--muted-foreground)]">${r.m}</td>${cells}${deltaCell}</tr>`;
+      }).join('');
+    }
+
+    function renderCountries() {
+      if (!DATA) return;
+      const colors = palette();
+      const list = DATA.countries.map(c => {
+        const dl = c.gp_dl + c.ios_dl, rev = c.gp_rev + c.ios_rev, dau = c.gp_dau + c.ios_dau;
+        return { ...c, dl, rev, dau, rpd: dl > 0 ? rev / dl : 0, ios_share: rev > 0 ? c.ios_rev / rev : 0 };
+      });
+      const metric = state.cmetric;
+      const top12 = [...list].sort((a, b) => b[metric] - a[metric]).slice(0, 12);
+      const maxVal = Math.max(...top12.map(c => c[metric]), 0.01);
+      const el = document.getElementById('chart-countries');
+      const W = Math.max(el.clientWidth || 720, 520), rowH = 30, pad = { t: 24, r: 95, b: 14, l: 86 };
+      const H = pad.t + top12.length * rowH + pad.b, cw = W - pad.l - pad.r;
+      const muted = cssVar('--muted-foreground') || '#888', fg = cssVar('--foreground') || '#fff';
+
+      let svg = `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" class="select-none">`;
+      if (metric !== 'rpd') {
+        svg += `<rect x="${pad.l}" y="4" width="10" height="10" rx="2" fill="${colors[0]}" /><text x="${pad.l + 14}" y="13" fill="${muted}" font-size="12">iOS</text>`;
+        svg += `<rect x="${pad.l + 55}" y="4" width="10" height="10" rx="2" fill="${colors[1]}" /><text x="${pad.l + 69}" y="13" fill="${muted}" font-size="12">Google Play</text>`;
+      } else {
+        svg += `<rect x="${pad.l}" y="4" width="10" height="10" rx="2" fill="${colors[2]}" /><text x="${pad.l + 14}" y="13" fill="${muted}" font-size="12">单下载净收入 (RPD = 净收入/下载量)</text>`;
+      }
+      top12.forEach((c, i) => {
+        const y = pad.t + i * rowH;
+        svg += `<text x="${pad.l - 8}" y="${y + 16}" text-anchor="end" fill="${fg}" font-size="12">${c.name} (${c.code})</text>`;
+        if (metric === 'rpd') {
+          const w = (c.rpd / maxVal) * cw;
+          svg += `<rect x="${pad.l}" y="${y + 4}" width="${Math.max(w, 2)}" height="18" rx="3" fill="${colors[2]}" />`;
+          svg += `<text x="${pad.l + w + 6}" y="${y + 17}" fill="${muted}" font-size="12" class="tabular-nums">$${c.rpd.toFixed(3)}</text>`;
+        } else {
+          const iosV = metric === 'rev' ? c.ios_rev : metric === 'dl' ? c.ios_dl : c.ios_dau;
+          const gpV = metric === 'rev' ? c.gp_rev : metric === 'dl' ? c.gp_dl : c.gp_dau;
+          const w1 = (iosV / maxVal) * cw, w2 = (gpV / maxVal) * cw;
+          svg += `<rect x="${pad.l}" y="${y + 4}" width="${Math.max(w1, 1)}" height="18" rx="2" fill="${colors[0]}" />`;
+          svg += `<rect x="${pad.l + w1}" y="${y + 4}" width="${Math.max(w2, 1)}" height="18" rx="2" fill="${colors[1]}" />`;
+          svg += `<text x="${pad.l + w1 + w2 + 6}" y="${y + 17}" fill="${muted}" font-size="12" class="tabular-nums">${metric === 'rev' ? fmtUSD(c.rev) : fmtNum(c[metric])}</text>`;
+        }
+      });
+      svg += `</svg>`;
+      el.innerHTML = svg;
+
+      const q = state.search.trim().toLowerCase();
+      const filtered = list.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q));
+      filtered.sort((a, b) => {
+        const va = a[state.sortKey], vb = b[state.sortKey];
+        if (typeof va === 'string') return state.sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return state.sortAsc ? va - vb : vb - va;
+      });
+      document.getElementById('country-tbody').innerHTML = filtered.map(c => `
+        <tr class="hover:bg-[var(--background)]/60">
+          <td class="py-2 px-2 font-medium">${c.name} <span class="text-[var(--muted-foreground)]">${c.code}</span></td>
+          <td class="py-2 px-2 text-[var(--muted-foreground)]">${c.launch}</td>
+          <td class="py-2 px-2 text-right font-mono">${'$' + c.rev.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+          <td class="py-2 px-2 text-right font-mono">${c.dl.toLocaleString()}</td>
+          <td class="py-2 px-2 text-right font-mono">${c.dau ? c.dau.toLocaleString() : '—'}</td>
+          <td class="py-2 px-2 text-right font-mono">$${c.rpd.toFixed(3)}</td>
+          <td class="py-2 px-2 text-right font-mono">${(c.ios_share * 100).toFixed(1)}%</td>
+          <td class="py-2 px-2 text-right font-mono text-[var(--muted-foreground)]">${c.gp_dur ? c.gp_dur + 'm / ' + c.ios_dur + 'm' : '—'}</td>
+        </tr>`).join('');
+    }
+
+    function renderUsage() {
+      if (!DATA) return;
+      const colors = palette();
+      const validIdx = DATA.global.map((r, i) => (r[6] !== null || r[7] !== null) ? i : -1).filter(i => i >= 0);
+      const dates = validIdx.map(i => DATA.dates[i]), rows = validIdx.map(i => DATA.global[i]);
+      renderLineChart('chart-dur', { labels: dates, series: [{ name: 'iOS', data: rows.map(r => r[7]), color: colors[0] }, { name: 'GP', data: rows.map(r => r[6]), color: colors[1] }], yFmt: v => v.toFixed(1) + '分', yMinZero: false, height: 220 });
+      renderLineChart('chart-sess-cnt', { labels: dates, series: [{ name: 'iOS', data: rows.map(r => r[11]), color: colors[0] }, { name: 'GP', data: rows.map(r => r[10]), color: colors[1] }], yFmt: v => v.toFixed(1) + '次', yMinZero: false, height: 220 });
+      renderLineChart('chart-sess-dur', { labels: dates, series: [{ name: 'iOS', data: rows.map(r => r[9]), color: colors[0] }, { name: 'GP', data: rows.map(r => r[8]), color: colors[1] }], yFmt: v => v.toFixed(2) + '分', yMinZero: false, height: 220 });
+
+      const durC = DATA.countries.filter(c => c.gp_dur !== null && c.ios_dur !== null).sort((a, b) => Math.max(b.gp_dur, b.ios_dur) - Math.max(a.gp_dur, a.ios_dur));
+      const el = document.getElementById('chart-country-dur');
+      const W = Math.max(el.clientWidth || 720, 480), rowH = 42, pad = { t: 24, r: 70, b: 14, l: 86 };
+      const H = pad.t + durC.length * rowH + pad.b, cw = W - pad.l - pad.r, maxD = 30;
+      const muted = cssVar('--muted-foreground') || '#888', fg = cssVar('--foreground') || '#fff';
+
+      let svg = `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" class="select-none">`;
+      svg += `<rect x="${pad.l}" y="4" width="10" height="10" rx="2" fill="${colors[0]}" /><text x="${pad.l + 14}" y="13" fill="${muted}" font-size="12">iOS (分钟/日)</text>`;
+      svg += `<rect x="${pad.l + 120}" y="4" width="10" height="10" rx="2" fill="${colors[1]}" /><text x="${pad.l + 134}" y="13" fill="${muted}" font-size="12">Google Play (分钟/日)</text>`;
+      durC.forEach((c, i) => {
+        const y = pad.t + i * rowH, w1 = (c.ios_dur / maxD) * cw, w2 = (c.gp_dur / maxD) * cw;
+        svg += `<text x="${pad.l - 8}" y="${y + 22}" text-anchor="end" fill="${fg}" font-size="12">${c.name} (${c.code})</text>`;
+        svg += `<rect x="${pad.l}" y="${y + 4}" width="${w1}" height="14" rx="2" fill="${colors[0]}" /><text x="${pad.l + w1 + 6}" y="${y + 15}" fill="${muted}" font-size="12" class="tabular-nums">${c.ios_dur}m</text>`;
+        svg += `<rect x="${pad.l}" y="${y + 20}" width="${w2}" height="14" rx="2" fill="${colors[1]}" /><text x="${pad.l + w2 + 6}" y="${y + 31}" fill="${muted}" font-size="12" class="tabular-nums">${c.gp_dur}m</text>`;
+      });
+      svg += `</svg>`;
+      el.innerHTML = svg;
+    }
+
+    function renderActive() {
+      if (!DATA) return;
+      if (state.tab === 'trends') renderTrends();
+      else if (state.tab === 'retention') renderRetention();
+      else if (state.tab === 'countries') renderCountries();
+      else if (state.tab === 'usage') renderUsage();
+    }
+
+    function parseCSV(text) {
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(',').map(h => h.trim());
+      return lines.slice(1).map(line => {
+        const vals = line.split(','), obj = {};
+        headers.forEach((h, i) => obj[h] = (vals[i] || '').trim());
+        return obj;
+      });
+    }
+    const toN = v => (v === undefined || v === '' || isNaN(Number(v))) ? null : Number(v);
+
+    document.getElementById('csv-upload').addEventListener('change', async e => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length || !DATA) return;
+      let loaded = [];
+      for (const f of files) {
+        const rows = parseCSV(await f.text());
+        if (!rows.length) continue;
+        const cols = Object.keys(rows[0]);
+        if (cols.includes('D1 留存率')) {
+          DATA.retention = rows.map(r => ({
+            m: r['安装月份'], p: r['平台'] === 'Google Play' ? 'gp' : 'ios', c: r['国家代码'], n: r['国家'],
+            v: ['D1 留存率','D2 留存率','D3 留存率','D4 留存率','D5 留存率','D6 留存率','D7 留存率','D14 留存率','D30 留存率','D60 留存率'].map(k => toN(r[k]))
+          }));
+          loaded.push('留存');
+        } else if (cols.includes('国家代码') && cols.includes('下载量')) {
+          const cSum = {}, cDaily = {};
+          let maxDate = '';
+          rows.forEach(r => { if (r['日期'] > maxDate) maxDate = r['日期']; });
+          rows.forEach(r => {
+            const d = r['日期'], code = r['国家代码'], name = r['国家'], p = r['平台'] === 'Google Play' ? 'gp' : 'ios';
+            const dl = toN(r['下载量']) || 0, rev = toN(r['净收入（美元）']) || 0, dau = toN(r['DAU']) || 0, dur = toN(r['每用户日均使用时长（分钟）']);
+            if (!cSum[code]) { cSum[code] = { code, name, launch: '9999-99-99', gp_dl:0, ios_dl:0, gp_rev:0, ios_rev:0, gp_dau:0, ios_dau:0, gp_dur:null, ios_dur:null }; cDaily[code] = {}; }
+            const s = cSum[code];
+            if (d < s.launch) s.launch = d;
+            s[p + '_dl'] += dl; s[p + '_rev'] += rev;
+            if (d === maxDate) s[p + '_dau'] = dau;
+            if (dur !== null) s[p + '_dur'] = dur;
+            if (!cDaily[code][d]) cDaily[code][d] = {};
+            cDaily[code][d][p] = { dl, rev, dau, dur };
+          });
+          DATA.countries = Object.values(cSum).sort((a, b) => (b.gp_rev + b.ios_rev) - (a.gp_rev + a.ios_rev));
+          const top10 = DATA.countries.slice(0, 10).map(c => c.code), cd = {};
+          top10.forEach(code => {
+            cd[code] = DATA.dates.map(d => {
+              const g = cDaily[code]?.[d]?.gp, io = cDaily[code]?.[d]?.ios;
+              return [g?.dl||0, io?.dl||0, g?.rev||0, io?.rev||0, g?.dau||0, io?.dau||0, g?.dur??null, io?.dur??null];
+            });
+          });
+          DATA.country_daily = cd;
+          loaded.push('分国逐日');
+        } else if (cols.includes('下载量') && !cols.includes('国家代码')) {
+          const gMap = {};
+          rows.forEach(r => {
+            const d = r['日期'], p = r['平台'] === 'Google Play' ? 'gp' : 'ios';
+            if (!gMap[d]) gMap[d] = {};
+            gMap[d][p] = { dl: toN(r['下载量'])||0, rev: toN(r['净收入（美元）'])||0, dau: toN(r['DAU'])||0, dur: toN(r['每用户日均使用时长（分钟）']), sdur: toN(r['平均单次会话时长（分钟）']), scnt: toN(r['每用户日均会话次数']) };
+          });
+          DATA.dates = Object.keys(gMap).sort();
+          DATA.global = DATA.dates.map(d => {
+            const g = gMap[d].gp, io = gMap[d].ios;
+            return [g?.dl||0, io?.dl||0, g?.rev||0, io?.rev||0, g?.dau||0, io?.dau||0, g?.dur??null, io?.dur??null, g?.sdur??null, io?.sdur??null, g?.scnt??null, io?.scnt??null];
+          });
+          loaded.push('全球逐日');
+        }
+      }
+      if (loaded.length) {
+        const st = document.getElementById('upload-status');
+        st.textContent = '已刷新：' + loaded.join(' + ');
+        st.classList.remove('hidden');
+        renderMetaUI();
+        renderActive();
+      }
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.dataset.active = (b === btn));
+        ['trends', 'retention', 'countries', 'usage'].forEach(t => document.getElementById('panel-' + t).classList.toggle('hidden', t !== state.tab));
+        renderActive();
+      });
+    });
+    document.getElementById('trend-region').addEventListener('change', e => { state.region = e.target.value; renderTrends(); });
+    document.getElementById('trend-ma7').addEventListener('change', e => { state.ma7 = e.target.checked; renderTrends(); });
+    document.getElementById('ret-mode').addEventListener('change', e => { state.retMode = e.target.value; renderRetention(); });
+    document.getElementById('ret-zoom').addEventListener('change', e => { state.retZoom = e.target.checked; renderRetention(); });
+    document.getElementById('ret-linear').addEventListener('change', e => { state.retLinear = e.target.checked; renderRetention(); });
+    document.getElementById('country-search').addEventListener('input', e => { state.search = e.target.value; renderCountries(); });
+    document.querySelectorAll('.pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const g = btn.dataset.group, v = btn.dataset.val;
+        document.querySelectorAll(`.pill-btn[data-group="${g}"]`).forEach(b => b.dataset.active = (b === btn));
+        if (g === 'platform') { state.platform = v; renderTrends(); }
+        if (g === 'range') { state.range = v; renderTrends(); }
+        if (g === 'cmetric') { state.cmetric = v; renderCountries(); }
+        if (g === 'retplat') { state.retPlat = v; renderRetention(); }
+      });
+    });
+    document.querySelectorAll('th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const k = th.dataset.sort;
+        if (state.sortKey === k) state.sortAsc = !state.sortAsc;
+        else { state.sortKey = k; state.sortAsc = false; }
+        renderCountries();
+      });
+    });
+
+    const themeBtn = document.getElementById('theme-toggle');
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      document.documentElement.classList.add('dark');
+      themeBtn.textContent = '☀️ 浅色';
+    }
+    themeBtn.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      themeBtn.textContent = isDark ? '☀️ 浅色' : '🌙 深色';
+      window.dispatchEvent(new Event('themechange'));
+    });
+
+    window.addEventListener('resize', renderActive);
+    window.addEventListener('themechange', renderActive);
+
+    fetch('./data.json')
+      .then(r => r.json())
+      .then(d => { DATA = d; renderMetaUI(); renderActive(); })
+      .catch(err => { document.getElementById('date-badge').textContent = '数据加载失败: ' + err.message; });
+  </script>
+</body>
+</html>
